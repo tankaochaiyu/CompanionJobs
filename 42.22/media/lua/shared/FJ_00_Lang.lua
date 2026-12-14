@@ -4,7 +4,7 @@
     PZ Build 42 的 Lua 原始碼裡放中日韓字元會顯示成亂碼（原版與所有工坊模組
     都只用註解放中文，介面文字一律走 getText + Translate/<語言>/*.json）。
     因此本模組所有可見文字都改成 UI_CJ_<key>，由
-    42.22/media/lua/shared/Translate/{CH,CN,EN}/CompanionJobs.json 提供翻譯。
+    42.22/media/lua/shared/Translate/{CH,CN,EN}/UI.json 提供翻譯。
     FJ.EN 是英文備援：任何語言缺少翻譯時退回英文，絕不會把 key 顯示給玩家。
 --------------------------------------------------------------------------]]
 
@@ -156,7 +156,7 @@ FJ.EN = {
     cq141 = "No containers left to loot nearby",
 }
 
---- 翻譯查詢：先問遊戲（Translate/<語言>/CompanionJobs.json），缺失時退回英文。
+--- 翻譯查詢：先問遊戲（Translate/<語言>/UI.json），缺失時退回英文。
 function FJ.T(key)
     local id = FJ.LANG_PREFIX .. key
     local text = getText(id)

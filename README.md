@@ -164,7 +164,7 @@ Bandits' AI runs in client Lua (`BanditUpdate.lua`). The server stores and broad
 - Job animations are approximate; some work may look different from a player action.
 - Loot/haul excludes the storage container itself and keeps tools/consumables in the NPC's inventory.
 - Campfire watch only services fires that already exist near the base; it never creates a new fire on the ground.
-- UI text is localized through the game's own translation loader (`media/lua/shared/Translate/{EN,CN,CH}/CompanionJobs.json` + `getText`), so it follows the game language: English UI for `EN`, Simplified for `CN`, Traditional for `CH` and any other language code (falls back to Traditional). Hard-coded CJK text in Lua files does not render in B42 — it shows up as random glyphs — which is why the mod ships JSON translation files instead of literal strings.
+- UI text is localized through the game's own translation loader (`media/lua/shared/Translate/{EN,CN,CH}/UI.json` + `getText`). The `CN` and `CH` resources use Traditional Chinese; `EN` uses English.
 
 ## Repository layout
 
