@@ -942,6 +942,18 @@ local function tell(player, text)
     if player then sendServerCommand(player, "CompanionJobs", "Notify", { text = text }) end
 end
 
+local function transferPlayerItem(pinv, binv, item)
+    pinv:Remove(item)
+    sendRemoveItemFromContainer(pinv, item)
+    binv:AddItem(item)
+end
+
+local function syncWeapons(id, brain)
+    local cluster = GetBanditClusterData(id)
+    if cluster and cluster[id] then cluster[id].weapons = brain.weapons end
+    sendServerCommand("Commands", "UpdateBanditPart", { id = id, weapons = brain.weapons })
+end
+
 local function commandGive(player, args)
     local zombie = findBandit(args.id)
     if not zombie then return tell(player, FJ.T("cq080")) end
@@ -980,16 +992,16 @@ local function commandGive(player, args)
         data.magCount = (data.magCount or 0) + math.min(#mags, 5)
         local slot = (wt == WeaponType.HANDGUN) and "secondary" or "primary"
         brain.weapons[slot] = data
-        for i = 1, math.min(#mags, 5) do pinv:Remove(mags[i]); binv:AddItem(mags[i]) end
-        for i = 1, boxCount do pinv:Remove(boxes[i]); binv:AddItem(boxes[i]) end
+        for i = 1, math.min(#mags, 5) do transferPlayerItem(pinv, binv, mags[i]) end
+        for i = 1, boxCount do transferPlayerItem(pinv, binv, boxes[i]) end
     elseif isWeapon and wt ~= WeaponType.UNARMED then
         ensureWeapons(brain)
         brain.weapons.melee = args.itemType
     end
 
-    pinv:Remove(item)
-    binv:AddItem(item)
+    transferPlayerItem(pinv, binv, item)
     BanditBrain.Update(zombie, brain)
+    if isWeapon then syncWeapons(args.id, brain) end
 
     local best = "Base.BareHands"
     pcall(function() best = Bandit.GetBestWeapon(zombie) or "Base.BareHands" end)
@@ -1019,8 +1031,7 @@ local function commandGiveAmmo(player, args)
                 elseif boxType and t == boxType then boxes[#boxes + 1] = it end
             end
             for i = 1, math.min(#mags, 5) do
-                pinv:Remove(mags[i])
-                binv:AddItem(mags[i])
+                transferPlayerItem(pinv, binv, mags[i])
                 w.magCount = (w.magCount or 0) + 1
                 given = given + 1
             end
@@ -1036,8 +1047,7 @@ local function commandGiveAmmo(player, args)
                     end
                 end
                 for i = 1, n do
-                    pinv:Remove(boxes[i])
-                    binv:AddItem(boxes[i])
+                    transferPlayerItem(pinv, binv, boxes[i])
                     given = given + 1
                 end
             end
@@ -1045,6 +1055,7 @@ local function commandGiveAmmo(player, args)
     end
 
     BanditBrain.Update(zombie, brain)
+    syncWeapons(args.id, brain)
     transmit(zombie)
     tell(player, given > 0 and (FJ.T("cq083") .. given .. FJ.T("cq084")) or FJ.T("cq085"))
 end

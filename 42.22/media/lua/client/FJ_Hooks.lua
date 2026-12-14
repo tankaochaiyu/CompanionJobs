@@ -8,6 +8,7 @@ FJ = FJ or {}
 
 --- 記錄“幹活進度”，每完成 3 次動作讓該工作休息 90 秒（避免一直只砍樹）
 function FJ.NoteProgress(bandit, fj, tasks)
+    if fj.job == "guard" then return end
     local actionable = false
     for _, t in ipairs(tasks) do
         if t.action ~= "Move" and t.action ~= "GoTo" then
