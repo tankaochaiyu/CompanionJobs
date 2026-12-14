@@ -1,0 +1,6 @@
+name=Companion Jobs (友軍自動幹活)
+id=CompanionJobs
+author=tankaochaiyu
+description=讓招募的友軍 NPC 自己找活幹：伐木、種田澆水、給地施肥、釣魚、覓食、打掃血跡、維護發電機、拾荒搬運、巡邏守衛；夜間自動給篝火/壁爐/燒烤爐添燃料並點火；伺服器無人線上時也會繼續幹活；右鍵友軍可檢視傷勢與當前狀態、給予武器與彈藥。
+poster=poster.png
+require=\Bandits2
