@@ -34,25 +34,11 @@ function FJ.Plan(bandit)
     if not FJ.IsCompanion(bandit) then return nil end
     if Bandit.HasTask(bandit) then return nil end
 
-    -- 伺服器在管：客戶端不自己決策，免得兩頭搶著走。
-    -- 這裡一定要回一個「動作」，不能回空 tasks：空任務會讓 NPC 停在
-    -- 上一個 bumpType（例如 Shrug），看起來就是一直舉手放下。
-    if FJ.IsMultiplayer() then
-        if FJ.serverAlive then
-            return { status = true, next = "Main", tasks = { FJ.IdleTask(bandit) } }
-        end
-        local mpfj = FJ.Get(bandit)
-        if mpfj and mpfj.job and mpfj.job ~= "follow" then
-            return { status = true, next = "Main", tasks = { FJ.IdleTask(bandit) } }
-        end
-        return nil
-    end
-
     local fj = FJ.Get(bandit)
     if not fj then return nil end
 
     -- 「跟隨我」的同伴：玩家在車裡就上車，下車就跟著下車
-    if FJ.VehicleFollow and FJ.Vehicle and (not fj.job or fj.job == "follow") then
+    if not FJ.IsMultiplayer() and FJ.VehicleFollow and FJ.Vehicle and (not fj.job or fj.job == "follow") then
         local vplan = FJ.Vehicle.Plan(bandit, fj)
         if vplan then return vplan end
     end
@@ -60,13 +46,19 @@ function FJ.Plan(bandit)
     if not fj.job or fj.job == "follow" then return nil end
 
     local data = FJ.Scan.Get(bandit)
-    if not data then return nil end
+    if not data then
+        return { status = true, next = "Main", tasks = { FJ.IdleTask(bandit) } }
+    end
 
     local tasks = {}
     local ok, err = pcall(FJ.Jobs.Run, bandit, fj, data, tasks)
     if not ok then
-        FJ.Log("jobs run error: " .. tostring(err))
-        return nil
+        local now = FJ.Now()
+        if not fj.mem.jobErrorAt or now - fj.mem.jobErrorAt >= 60000 then
+            fj.mem.jobErrorAt = now
+            FJ.Log("jobs run error: " .. tostring(err))
+        end
+        return { status = true, next = "Main", tasks = { FJ.IdleTask(bandit) } }
     end
 
     if #tasks == 0 then

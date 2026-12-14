@@ -9,6 +9,20 @@ FJ = FJ or {}
 ZombieActions = ZombieActions or {}
 local A = ZombieActions
 
+function FJ.CancelWorkTask(zombie)
+    local brain = FJ.Brain(zombie)
+    local task = brain and brain.tasks and brain.tasks[1]
+    if not task then return end
+    if task.action ~= "FJChopTree" and task.action ~= "FJFill"
+        and task.action ~= "FJClean" and task.action ~= "FJFertilize" then return end
+    local held = task.held
+    task.held = nil
+    if held then
+        if zombie:getPrimaryHandItem() == held then zombie:setPrimaryHandItem(nil) end
+        zombie:getInventory():AddItem(held)
+    end
+end
+
 local function chopTag(item)
     return ItemTag and ItemTag.CHOP_TREE and item:hasTag(ItemTag.CHOP_TREE)
 end
@@ -25,6 +39,7 @@ A.FJChopTree.onStart = function(zombie, task)
         if tool then
             zombie:getInventory():Remove(tool)
             zombie:setPrimaryHandItem(tool)
+            task.held = tool
         end
     end
     return true
@@ -32,19 +47,19 @@ end
 
 A.FJChopTree.onWorking = function(zombie, task)
     if (task.time or 0) <= 0 then
-        A.FJChopTree.Release(zombie)
+        A.FJChopTree.Release(zombie, task)
         FJ.SetCooldown(FJ.Get(zombie), "tree", tostring(task.x) .. ":" .. tostring(task.y) .. ":" .. tostring(task.z), 300)
         return true
     end
 
     local sq = FJ.Square(task.x, task.y, task.z)
     if not sq or not sq:HasTree() then
-        A.FJChopTree.Release(zombie)
+        A.FJChopTree.Release(zombie, task)
         return true
     end
 
     if FJ.Dist(zombie:getX(), zombie:getY(), task.x + 0.5, task.y + 0.5) > 2.2 then
-        A.FJChopTree.Release(zombie)
+        A.FJChopTree.Release(zombie, task)
         return true
     end
 
@@ -54,11 +69,12 @@ A.FJChopTree.onWorking = function(zombie, task)
     if not tool or not chopTag(tool) then
         tool = FJ.FindChopTool(zombie)
         if not tool then
-            A.FJChopTree.Release(zombie)
+            A.FJChopTree.Release(zombie, task)
             return true
         end
         zombie:getInventory():Remove(tool)
         zombie:setPrimaryHandItem(tool)
+        task.held = tool
     end
 
     if zombie:getBumpType() ~= task.anim then
@@ -67,12 +83,12 @@ A.FJChopTree.onWorking = function(zombie, task)
 
     local tree = sq:getTree()
     if not tree or tree:getObjectIndex() == -1 then
-        A.FJChopTree.Release(zombie)
+        A.FJChopTree.Release(zombie, task)
         return true
     end
 
     task.cnt = (task.cnt or 0) + 1
-    if task.cnt % 30 == 0 then
+    if task.cnt % 30 == 0 and BanditUtils.IsController(zombie) then
         local ok, err = pcall(function() tree:WeaponHit(zombie, tool) end)
         if not ok then FJ.Log("chop hit error: " .. tostring(err)) end
     end
@@ -80,12 +96,13 @@ A.FJChopTree.onWorking = function(zombie, task)
     return false
 end
 
-function A.FJChopTree.Release(zombie)
-    local tool = zombie:getPrimaryHandItem()
-    if tool and chopTag(tool) then
-        zombie:setPrimaryHandItem(nil)
+function A.FJChopTree.Release(zombie, task)
+    local tool = task and task.held
+    if tool then
+        if zombie:getPrimaryHandItem() == tool then zombie:setPrimaryHandItem(nil) end
         zombie:getInventory():AddItem(tool)
     end
+    if task then task.held = nil end
     zombie:setBumpType("Idle")
 end
 
@@ -102,6 +119,7 @@ A.FJFill.onStart = function(zombie, task)
     if item then
         zombie:setPrimaryHandItem(item)
         zombie:getInventory():Remove(item)
+        task.held = item
     end
     return true
 end
@@ -116,11 +134,22 @@ A.FJFill.onWorking = function(zombie, task)
 end
 
 A.FJFill.onComplete = function(zombie, task)
-    local item = zombie:getPrimaryHandItem()
-    if not item or not item.getUsedDelta then return true end
+    local item = task.held
+    if not item then return true end
+    if not item.getUsedDelta or not item.getUseDelta then
+        if zombie:getPrimaryHandItem() == item then zombie:setPrimaryHandItem(nil) end
+        zombie:getInventory():AddItem(item)
+        task.held = nil
+        return true
+    end
 
     local sq = FJ.Square(task.x, task.y, task.z)
-    if not sq then return true end
+    if not sq then
+        zombie:setPrimaryHandItem(nil)
+        zombie:getInventory():AddItem(item)
+        task.held = nil
+        return true
+    end
 
     local source, available
     local objs = sq:getObjects()
@@ -133,7 +162,9 @@ A.FJFill.onComplete = function(zombie, task)
         end
     end
     if not source then
+        zombie:setPrimaryHandItem(nil)
         zombie:getInventory():AddItem(item)
+        task.held = nil
         return true
     end
 
@@ -151,8 +182,12 @@ A.FJFill.onComplete = function(zombie, task)
         end
     end
 
-    item:setUsedDelta(math.min(1, item:getUsedDelta() + take * useDelta))
+    if BanditUtils.IsController(zombie) then
+        item:setUsedDelta(math.min(1, item:getUsedDelta() + take * useDelta))
+    end
+    zombie:setPrimaryHandItem(nil)
     zombie:getInventory():AddItem(item)
+    task.held = nil
     pcall(function() zombie:playSound("FillBucket") end)
     return true
 end
@@ -177,6 +212,7 @@ A.FJFarmWater.onWorking = function(zombie, task)
 end
 
 A.FJFarmWater.onComplete = function(zombie, task)
+    zombie:setPrimaryHandItem(nil)
     if not BanditUtils.IsController(zombie) then return true end
 
     local player = getSpecificPlayer(0)
@@ -192,17 +228,13 @@ A.FJFarmWater.onComplete = function(zombie, task)
     local useDelta = item:getUseDelta()
     if not useDelta or useDelta <= 0.0001 then useDelta = 0.1 end
 
-    -- 與 ZAWaterFarm 相同的水量換算：1 個 usedDelta 單位 = 4 點水位
     local waterToPour = math.max(0, (plant.waterNeeded or 0) - (plant.waterLvl or 0))
-    local waterAvailable = math.floor((item:getUsedDelta() / useDelta) + 0.5) * 4
-    if waterAvailable < waterToPour then waterToPour = waterAvailable end
-    if waterToPour <= 0 then return true end
+    local availableUses = math.floor((item:getUsedDelta() / useDelta) + 0.5)
+    local uses = math.min(availableUses, math.ceil(waterToPour / 10))
+    if uses <= 0 then return true end
 
-    local waterLeft = waterAvailable - waterToPour
-    farming.instance:sendCommand(player, 'water', { x = task.x, y = task.y, z = task.z, uses = waterToPour })
-
-    item:setUsedDelta(math.min(1, waterLeft * useDelta / 4))
-    zombie:setPrimaryHandItem(nil)
+    farming.instance:sendCommand(player, 'water', { x = task.x, y = task.y, z = task.z, uses = uses })
+    item:setUsedDelta(math.max(0, item:getUsedDelta() - uses * useDelta))
     pcall(function() zombie:playSound("WaterCrops") end)
     return true
 end
@@ -217,6 +249,7 @@ A.FJClean.onStart = function(zombie, task)
     if not broom then return true end
     zombie:getInventory():Remove(broom)
     zombie:setPrimaryHandItem(broom)
+    task.held = broom
     pcall(function() zombie:playSound("CleanBloodScrub") end)
     return true
 end
@@ -254,6 +287,7 @@ A.FJClean.onComplete = function(zombie, task)
     if broom and broom:getFullType() == "Base.Broom" then
         zombie:setPrimaryHandItem(nil)
         zombie:getInventory():AddItem(broom)
+        task.held = nil
     end
 
     FJ.SetCooldown(FJ.Get(zombie), "blood", tostring(task.x) .. ":" .. tostring(task.y) .. ":" .. tostring(task.z), 120)
@@ -278,6 +312,7 @@ A.FJStore.onWorking = function(zombie, task)
 end
 
 A.FJStore.onComplete = function(zombie, task)
+    if not BanditUtils.IsController(zombie) then return true end
     local item = FJ.FindInv(zombie, task.itemType)
     if not item then return true end
 
@@ -290,6 +325,7 @@ A.FJStore.onComplete = function(zombie, task)
         if cont then
             zombie:getInventory():Remove(item)
             cont:AddItem(item)
+            if isClient() and sendAddItemToContainer then sendAddItemToContainer(cont, item) end
             if cont.setDrawDirty then cont:setDrawDirty(true) end
             return true
         end
@@ -304,7 +340,7 @@ A.FJFertilize = {}
 
 A.FJFertilize.onStart = function(zombie, task)
     local item = FJ.FindInv(zombie, task.itemType)
-    if not item then return false end
+    if not item then task.missing = true; return true end
 
     zombie:getInventory():Remove(item)
     zombie:setPrimaryHandItem(item)
@@ -313,6 +349,7 @@ A.FJFertilize.onStart = function(zombie, task)
 end
 
 A.FJFertilize.onWorking = function(zombie, task)
+    if task.missing then return true end
     zombie:faceLocationF(task.x + 0.5, task.y + 0.5)
     if zombie:getBumpType() ~= task.anim then
         zombie:setBumpType(task.anim)
@@ -321,11 +358,13 @@ A.FJFertilize.onWorking = function(zombie, task)
 end
 
 A.FJFertilize.onComplete = function(zombie, task)
+    if task.missing then return true end
     if zombie.playSound then zombie:playSound("Fertilize") end
 
     local player = getSpecificPlayer(0)
-    if player and CFarmingSystem and CFarmingSystem.instance then
-        pcall(function()
+    local sent = false
+    if player and BanditUtils.IsController(zombie) and CFarmingSystem and CFarmingSystem.instance then
+        sent = pcall(function()
             CFarmingSystem.instance:sendCommand(player, "fertilize", {
                 x = task.x, y = task.y, z = task.z, skill = 5, compost = false,
             })
@@ -336,6 +375,7 @@ A.FJFertilize.onComplete = function(zombie, task)
         zombie:setPrimaryHandItem(nil)
         local ok, err = pcall(function() zombie:getInventory():AddItem(task.held) end)
         if not ok then FJ.Log(FJ.T("cq091") .. tostring(err)) end
+        if ok and sent and task.held.UseAndSync then task.held:UseAndSync() end
         task.held = nil
     end
     return true

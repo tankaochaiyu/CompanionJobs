@@ -11,6 +11,17 @@ FJ = FJ or {}
 local function OnServerCommand(module, command, args)
     if module ~= "CompanionJobs" then return end
 
+    if command == "ResetTasks" and args and args.id and BanditZombie and BanditZombie.GetInstanceById then
+        local zombie = BanditZombie.GetInstanceById(args.id)
+        if zombie and Bandit and Bandit.ClearTasks then
+            if FJ.CancelWorkTask then FJ.CancelWorkTask(zombie) end
+            Bandit.ClearTasks(zombie)
+            Bandit.ForceStationary(zombie, false)
+        end
+        if FJ.Scan then FJ.Scan.Clear() end
+        return
+    end
+
     if command == "Hello" then
         if not FJ.serverAlive then
             FJ.serverAlive = true

@@ -47,6 +47,12 @@ function S.Square(sq, d)
                 if ok and items then count = items:size() end
             end
             add(d.containers, { x = x, y = y, z = z, obj = o, cont = cont, count = count })
+            if cont.getItemCountFromTypeRecurse then
+                local ok, amount = pcall(function() return cont:getItemCountFromTypeRecurse("Base.Fertilizer") end)
+                if ok and (tonumber(amount) or 0) > 0 then
+                    add(d.fertilizers, { x = x, y = y, z = z, obj = o, cont = cont })
+                end
+            end
         end
 
         if o.getFluidAmount then
@@ -63,8 +69,7 @@ function S.Square(sq, d)
 
     if CFarmingSystem and CFarmingSystem.instance then
         local plant = CFarmingSystem.instance:getLuaObjectOnSquare(sq)
-        if plant and plant.waterNeeded and plant.waterNeeded > 0 and (plant.waterLvl or 0) < 100
-                and plant.state == "seeded" and (not plant.isAlive or plant:isAlive()) then
+        if plant and plant.state == "seeded" and (not plant.isAlive or plant:isAlive()) then
             add(d.plants, { x = x, y = y, z = z, plant = plant })
         end
     end
@@ -96,7 +101,7 @@ end
 function S.Build(bandit, home)
     local d = {
         trees = {}, blood = {}, corpses = {}, containers = {}, generators = {},
-        water = {}, sources = {}, plants = {}, forage = nil, home = home,
+        water = {}, sources = {}, plants = {}, fertilizers = {}, forage = nil, home = home,
     }
 
     local hx = home and home.x or math.floor(bandit:getX())
@@ -139,7 +144,8 @@ function S.Get(bandit)
     local ok, data = pcall(S.Build, bandit, home)
     if not ok then
         FJ.Log("scan error: " .. tostring(data))
-        return cache and cache.data or nil
+        S.cache[id] = { t = now, hk = hk, data = cache and cache.hk == hk and cache.data or nil }
+        return S.cache[id].data
     end
 
     S.cache[id] = { t = now, hk = hk, data = data }

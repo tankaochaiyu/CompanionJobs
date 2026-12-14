@@ -119,7 +119,7 @@ end
 -- ---------------------------------------------------------------------------
 function J.Farm(bandit, fj, data, tasks, quiet)
     local plant = nearestWhere(bandit, data.plants, fj, function(e)
-        return e.plant and (e.plant.waterLvl or 0) < 100
+        return e.plant and (e.plant.waterLvl or 0) < (e.plant.waterNeeded or 100)
     end)
     if not plant then
         if not quiet then FJ.Need(bandit, FJ.T("cq128")) end
@@ -361,6 +361,7 @@ end
 local AUTO_ORDER = {
     { "Generator", "generator" },
     { "Farm", "farm" },
+    { "Fertilize", "fertilize" },
     { "Clean", "clean" },
     { "Chop", "chop" },
     { "Haul", "haul" },
@@ -376,7 +377,8 @@ function J.Auto(bandit, fj, data, tasks)
             local ok, err = pcall(J[fnName], bandit, fj, data, tasks, true)
             if not ok then
                 FJ.Log("auto job '" .. jobKey .. "' error: " .. tostring(err))
-                tasks[before + 1] = nil
+                for i = #tasks, before + 1, -1 do tasks[i] = nil end
+                FJ.SetCooldown(fj, "jobcd", jobKey, 60)
             end
             if #tasks > before then
                 fj.mem.autoJob = jobKey

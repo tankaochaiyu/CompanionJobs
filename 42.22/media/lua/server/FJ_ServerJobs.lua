@@ -34,7 +34,14 @@ end
 
 local function brainOf(zombie)
     if not zombie or not BanditBrain then return nil end
-    return BanditBrain.Get(zombie)
+    local brain = BanditBrain.Get(zombie)
+    if brain then return brain end
+    if GetBanditClusterData and BanditUtils and BanditUtils.GetZombieID then
+        local id = BanditUtils.GetZombieID(zombie)
+        local cluster = id and GetBanditClusterData(id)
+        return cluster and cluster[id] or nil
+    end
+    return nil
 end
 
 local function idOf(zombie)
@@ -71,7 +78,7 @@ local function findBandit(id)
     local list = getCell():getZombieList()
     for i = 0, list:size() - 1 do
         local zombie = list:get(i)
-        if zombie:getVariableBoolean("Bandit") and idOf(zombie) == id then
+        if idOf(zombie) == id and brainOf(zombie) then
             return zombie
         end
     end
@@ -1046,26 +1053,36 @@ end
 -- commands from the clients
 ----------------------------------------------------------------------
 
+local function validCoordinates(args)
+    return type(args.x) == "number" and type(args.y) == "number" and type(args.z) == "number"
+        and args.x == args.x and args.y == args.y and args.z == args.z
+        and math.abs(args.x) < 1000000 and math.abs(args.y) < 1000000 and math.abs(args.z) < 100
+end
+
 local function commandSetJob(player, args)
     local zombie = findBandit(args.id)
     if not zombie then return tell(player, FJ.T("cq080")) end
     local brain = brainOf(zombie)
-    if not brain then return end
+    if not brain or brain.hostile or brain.hostileP or not FJ.jobNames[args.job] then return end
     if not brain.fj then brain.fj = {} end
     brain.fj.job = args.job
     brain.fj.mem = {}
-    if args.x and args.y and args.z then
+    if validCoordinates(args) then
         brain.fj.home = { x = math.floor(args.x), y = math.floor(args.y), z = math.floor(args.z) }
     end
     S.state[args.id] = nil
-    Bandit.SetProgram(zombie, "Companion")
+    brain.program = { name = "Companion", stage = "Prepare" }
     BanditBrain.Update(zombie, brain)
-    transmit(zombie)
+    local cluster = GetBanditClusterData(args.id)
+    if cluster and cluster[args.id] then cluster[args.id].fj = brain.fj; cluster[args.id].program = brain.program end
+    sendServerCommand("Commands", "UpdateBanditPart", { id = args.id, fj = brain.fj, program = brain.program })
+    sendServerCommand("CompanionJobs", "ResetTasks", { id = args.id })
     tell(player, FJ.T("cq086") .. tostring(args.job))
     log("player " .. tostring(player:getUsername()) .. " set job " .. tostring(args.job) .. " for " .. tostring(args.id))
 end
 
 local function commandSetHome(player, args)
+    if not validCoordinates(args) then return end
     local zombie = findBandit(args.id)
     if not zombie then return end
     local brain = brainOf(zombie)
@@ -1074,7 +1091,10 @@ local function commandSetHome(player, args)
     brain.fj.home = { x = math.floor(args.x), y = math.floor(args.y), z = math.floor(args.z) }
     S.scan = {}
     BanditBrain.Update(zombie, brain)
-    transmit(zombie)
+    local cluster = GetBanditClusterData(args.id)
+    if cluster and cluster[args.id] then cluster[args.id].fj = brain.fj end
+    sendServerCommand("Commands", "UpdateBanditPart", { id = args.id, fj = brain.fj })
+    sendServerCommand("CompanionJobs", "ResetTasks", { id = args.id })
     tell(player, FJ.T("cq087"))
 end
 
@@ -1087,9 +1107,12 @@ local function commandRecruit(player, args)
     if not brain.fj then brain.fj = {} end
     brain.fj.job = "follow"
     brain.fj.home = { x = math.floor(player:getX()), y = math.floor(player:getY()), z = math.floor(player:getZ()) }
-    Bandit.SetProgram(zombie, "Companion")
+    brain.program = { name = "Companion", stage = "Prepare" }
     BanditBrain.Update(zombie, brain)
-    transmit(zombie)
+    local cluster = GetBanditClusterData(args.id)
+    if cluster and cluster[args.id] then cluster[args.id].fj = brain.fj; cluster[args.id].master = brain.master; cluster[args.id].program = brain.program end
+    sendServerCommand("Commands", "UpdateBanditPart", { id = args.id, fj = brain.fj, master = brain.master, program = brain.program })
+    sendServerCommand("CompanionJobs", "ResetTasks", { id = args.id })
     tell(player, FJ.T("cq089") .. tostring(brain.fullname or FJ.T("cq067")))
 end
 
@@ -1099,9 +1122,12 @@ local function commandDismiss(player, args)
     local brain = brainOf(zombie)
     if not brain then return end
     if brain.fj then brain.fj.job = nil end
-    Bandit.SetProgram(zombie, "Looter")
+    brain.program = { name = "Looter", stage = "Prepare" }
     BanditBrain.Update(zombie, brain)
-    transmit(zombie)
+    local cluster = GetBanditClusterData(args.id)
+    if cluster and cluster[args.id] then cluster[args.id].fj = brain.fj; cluster[args.id].program = brain.program end
+    sendServerCommand("Commands", "UpdateBanditPart", { id = args.id, fj = brain.fj, program = brain.program })
+    sendServerCommand("CompanionJobs", "ResetTasks", { id = args.id })
     tell(player, FJ.T("cq090"))
 end
 
@@ -1166,6 +1192,4 @@ Events.OnClientCommand.Add(function(module, command, player, args)
     end
 end)
 
-Events.OnTick.Add(onTick)
-
-log("server brain loaded (radius " .. S.RADIUS .. ")")
+log("server commands loaded")

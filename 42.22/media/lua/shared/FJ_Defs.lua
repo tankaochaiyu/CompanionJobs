@@ -4,7 +4,7 @@
 
 FJ = FJ or {}
 
-FJ.version = "1.8.2"
+FJ.version = "1.8.3"
 FJ.MOD_ID = "CompanionJobs"
 FJ.SCAN_RADIUS = 22
 FJ.SCAN_TTL = 6000
@@ -362,6 +362,7 @@ function FJ.SetJob(bandit, job)
     end
 
     if Bandit then
+        if FJ.CancelWorkTask then FJ.CancelWorkTask(bandit) end
         Bandit.ClearTasks(bandit)
         Bandit.ForceStationary(bandit, false)
         Bandit.SetProgram(bandit, "Companion")
