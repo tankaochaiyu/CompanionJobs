@@ -15,13 +15,13 @@ Your friendly NPCs (Bandits 2) now work around your base on their own: chop tree
 
 - **Right-click a recruited companion → 工作设置 (Job Settings)** and pick a job. The companion keeps working until you change it.
 - **Work area**: the job is assigned where *you* stand; the NPC searches jobs within 30 tiles and walks back if it strays.
-- **Auto mode** (`自动找活`): generator → farm → fertilize → cleaning → chopping → hauling → fishing → foraging → campfire watch, falling back to patrolling the work area.
+- **Auto mode** (`自动找活`): night campfire watch → generator → farm → fertilize → cleaning → chopping → hauling → fishing → foraging.
 - **Tool logistics**: when you assign a job while standing nearby, the needed tool is moved from your inventory to the NPC's (and `取回工具` gives it back). Missing tools are announced in chat.
 - **Hauling**: the NPC loots nearby containers, walks back to a storage container inside the work area and stores the loot.
 - **No grudges**: player friendly-fire no longer turns companions (or witnesses) hostile — see below.
 - **Status panel**: right-click a companion → **查看伤势与当前状态** shows health, endurance, fatigue, weapons, every injured body part (bleeding/bandaged) and the job it is currently doing.
-- **Night campfire watch**: from 20:00 to 04:00 the NPC tops up and lights every campfire, fireplace and barbecue within 30 tiles of the base — once per night, by lighting existing fires only (never spawning new ones).
-- **Unattended servers**: dedicated servers keep running companion jobs with zero players online (as long as the world does not pause).
+- **Night campfire watch**: from 20:00 to 04:00 Auto companions tend existing campfires using logs in their inventory or nearby containers.
+- **Dedicated servers**: a player must be nearby and keep the work area loaded for client-driven Bandits AI to work.
 - Combat still takes priority: hostile zombies/nearby enemies are handled by the native Bandits AI before any job.
 
 ### Jobs / 工作
@@ -135,20 +135,18 @@ Right-click a companion → **查看伤势与当前状态** opens a panel with i
 
 ## Night campfire watch (20:00 → 04:00)
 
-Between 20:00 and 04:00 every companion first checks for fires around the base (30 tiles): B42 campfires (`SCampfireSystem`), fireplaces (`IsoFireplace`) and barbecues (`IsoBarbecue`). If a fire has less than ~240 fuel or is unlit, the NPC walks over, tops it up to 360 and lights it — **existing objects only**, so it cannot burn the base down by spawning fire on a random tile. Each fire is serviced at most once per in-game night. During the day the same companions patrol the work area instead.
+Between 20:00 and 04:00 companions assigned to Auto check loaded campfires in the work area. When fuel is low, they use a log from their inventory or fetch one from a nearby container; one log supplies 360 minutes of fuel. A campfire with fuel can be lit without another log. This applies to existing campfires, not fireplaces or barbecues.
 
 ## Unattended servers
 
-With `server.NoPauseWhenEmpty` (or any server that keeps ticking with zero players), the server brain keeps running: companions patrol, guard the base, fertilize crops, service campfires and fix generators even when nobody is connected. The server only skips the "Hello" handshake broadcast while no player is online.
+Bandits runs companion AI on clients. Work requires a player near the loaded area; unattended work with no players online is not supported.
 
 ## Multiplayer and dedicated servers
 
-Bandits' stock AI lives entirely in client Lua (`BanditUpdate.lua`), so on a dedicated server nobody runs companion logic — and the client that happens to be nearest would otherwise drive NPCs it may not even see. This mod moves job decisions and resource calculation to the **server**.
+Bandits' AI runs in client Lua (`BanditUpdate.lua`). The server stores and broadcasts job assignments, while loaded clients plan and execute Bandits tasks.
 
 - Install this mod on **both** the server and the clients (same version).
-- The server sends `CompanionJobs: Hello` on join; when a client sees it, the client stops planning locally and the vanilla bandit brain is frozen.
-- The server scans the work area, picks a job, walks the NPC with server-side pathfinding and applies the result authoritatively: watering plants through `SFarmingSystem`, fertilizing crops, refuelling generators, chopping trees with `WeaponHit`, cleaning blood, looting/storing items, fishing/foraging rolls, patrolling the work area and servicing campfires/fireplaces at night.
-- The server keeps working with no players online (unattended servers) — NPCs patrol, guard, fertilize and tend fires by themselves.
+- Clients scan loaded work areas and plan tasks through Bandits. Campfire fuel and lighting use the game's campfire system commands; only the controlling client performs those actions.
 - In multiplayer the job menu, recruit/dismiss, give item/weapon, ammo supply, work-area move and the status panel are sent as commands (`SetJob` / `SetHome` / `Recruit` / `Dismiss` / `Give` / `GiveAmmo` / `Status`). Vehicle-follow and tool-reclaim stay single-player only.
 - If the server does **not** have the mod installed, clients fall back to vanilla behaviour (single-player logic still works when hosting a local world).
 
@@ -162,8 +160,8 @@ Bandits' stock AI lives entirely in client Lua (`BanditUpdate.lua`), so on a ded
 
 ## Known limitations
 
-- Single-player and dedicated-server play: the server runs job logic in MP, single-player keeps the local planner. Client-side vehicle follow, in-car combat and tool reclaim are SP-only.
-- Job animations are approximate — zombie animation sets have no dedicated chop/fish/forage states, so the NPC may look idle while working; the logic still runs. On a dedicated server NPCs are walked by server pathfinding, so the client sees normal walking only.
+- Single-player and dedicated-server play use the client planner. Client-side vehicle follow and tool reclaim are SP-only.
+- Job animations are approximate; some work may look different from a player action.
 - Loot/haul excludes the storage container itself and keeps tools/consumables in the NPC's inventory.
 - Campfire watch only services fires that already exist near the base; it never creates a new fire on the ground.
 - UI text is localized through the game's own translation loader (`media/lua/shared/Translate/{EN,CN,CH}/CompanionJobs.json` + `getText`), so it follows the game language: English UI for `EN`, Simplified for `CN`, Traditional for `CH` and any other language code (falls back to Traditional). Hard-coded CJK text in Lua files does not render in B42 — it shows up as random glyphs — which is why the mod ships JSON translation files instead of literal strings.

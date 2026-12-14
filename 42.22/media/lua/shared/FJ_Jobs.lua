@@ -358,7 +358,35 @@ end
 -- ---------------------------------------------------------------------------
 -- 自動找活（按優先順序輪轉，每項工作做 3 次後休息 90 秒，避免只砍樹）
 -- ---------------------------------------------------------------------------
+function J.Campfire(bandit, fj, data, tasks)
+    local hour = getGameTime():getHour()
+    if hour >= 4 and hour < 20 then return end
+    local fire = nearestWhere(bandit, data.fires, fj, function(e)
+        return e.fire and ((tonumber(e.fire.fuelAmt) or 0) < 240 or not e.fire.isLit)
+            and not FJ.OnCooldown(fj, "fire", key(e.x, e.y, e.z))
+    end)
+    if not fire then return end
+    local log = FJ.FindInv(bandit, "Base.Log")
+    local fuel = tonumber(fire.fire.fuelAmt) or 0
+    if not log and fuel < 240 and (fire.fire.isLit or fuel <= 0) then
+        local source = nearestWhere(bandit, data.containers, fj, function(e)
+            if not e.cont or not e.cont.getItemCountFromTypeRecurse then return false end
+            local ok, count = pcall(function() return e.cont:getItemCountFromTypeRecurse("Base.Log") end)
+            return ok and (tonumber(count) or 0) > 0
+        end)
+        if not source then return end
+        if not approach(bandit, tasks, source.x, source.y, source.z, 1.6) then return end
+        tasks[#tasks + 1] = { action = "FJFetchLog", anim = "Loot", time = 60, cnt = 1,
+            itemType = "Base.Log", x = source.x, y = source.y, z = source.z }
+        return
+    end
+    if not approach(bandit, tasks, fire.x, fire.y, fire.z, 1.6) then return end
+    tasks[#tasks + 1] = { action = "FJCampfire", anim = "Loot", time = 100,
+        x = fire.x, y = fire.y, z = fire.z }
+end
+
 local AUTO_ORDER = {
+    { "Campfire", "campfire" },
     { "Generator", "generator" },
     { "Farm", "farm" },
     { "Fertilize", "fertilize" },

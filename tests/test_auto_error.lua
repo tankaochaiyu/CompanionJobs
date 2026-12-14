@@ -5,6 +5,7 @@ FJ = {
     Log = function() logs = logs + 1 end,
 }
 dofile("42.22/media/lua/shared/FJ_Jobs.lua")
+FJ.Jobs.Campfire = function() end
 FJ.Jobs.Generator = function(_, _, _, tasks)
     tasks[#tasks + 1] = { action = "Move" }
     tasks[#tasks + 1] = { action = "Incomplete" }

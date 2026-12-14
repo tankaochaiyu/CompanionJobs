@@ -22,6 +22,11 @@ local FORAGE_ZONES = { Forest = true, DeepForest = true, Vegitation = true, Farm
 function S.Square(sq, d)
     local x, y, z = sq:getX(), sq:getY(), sq:getZ()
 
+    if CCampfireSystem and CCampfireSystem.instance then
+        local fire = CCampfireSystem.instance:getLuaObjectAt(x, y, z)
+        if fire then add(d.fires, { x = x, y = y, z = z, fire = fire }) end
+    end
+
     if sq:HasTree() then add(d.trees, { x = x, y = y, z = z }) end
     if sq:haveBlood() then add(d.blood, { x = x, y = y, z = z }) end
 
@@ -101,7 +106,7 @@ end
 function S.Build(bandit, home)
     local d = {
         trees = {}, blood = {}, corpses = {}, containers = {}, generators = {},
-        water = {}, sources = {}, plants = {}, fertilizers = {}, forage = nil, home = home,
+        water = {}, sources = {}, plants = {}, fertilizers = {}, fires = {}, forage = nil, home = home,
     }
 
     local hx = home and home.x or math.floor(bandit:getX())

@@ -4,7 +4,7 @@
 
 FJ = FJ or {}
 
-FJ.version = "1.8.5"
+FJ.version = "1.8.6"
 FJ.MOD_ID = "CompanionJobs"
 FJ.SCAN_RADIUS = 22
 FJ.SCAN_TTL = 6000

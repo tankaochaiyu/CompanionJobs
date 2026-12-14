@@ -9,6 +9,49 @@ FJ = FJ or {}
 ZombieActions = ZombieActions or {}
 local A = ZombieActions
 
+A.FJFetchLog = {}
+A.FJFetchLog.onStart = function() return true end
+A.FJFetchLog.onWorking = function(zombie, task)
+    zombie:faceLocationF(task.x + 0.5, task.y + 0.5)
+    return false
+end
+A.FJFetchLog.onComplete = function(zombie, task)
+    if BanditUtils.IsController(zombie) and A.TakeFromContainer and A.TakeFromContainer.onComplete then
+        return A.TakeFromContainer.onComplete(zombie, task)
+    end
+    return true
+end
+
+A.FJCampfire = {}
+A.FJCampfire.onStart = function() return true end
+A.FJCampfire.onWorking = function(zombie, task)
+    zombie:faceLocationF(task.x + 0.5, task.y + 0.5)
+    return false
+end
+A.FJCampfire.onComplete = function(zombie, task)
+    if not BanditUtils.IsController(zombie) then return true end
+    local system = CCampfireSystem and CCampfireSystem.instance
+    local player = getSpecificPlayer(0)
+    local fire = system and system:getLuaObjectAt(task.x, task.y, task.z)
+    if not fire or not player then return true end
+    local fuel = tonumber(fire.fuelAmt) or 0
+    if fuel < 240 then
+        local log = FJ.FindInv(zombie, "Base.Log")
+        if log then
+            system:sendCommand(player, "addFuel", { x = task.x, y = task.y, z = task.z, fuelAmt = 360 })
+            zombie:getInventory():Remove(log)
+            fuel = fuel + 360
+        elseif fuel <= 0 then
+            return true
+        end
+    end
+    if not fire.isLit and fuel > 0 then
+        system:sendCommand(player, "lightFire", { x = task.x, y = task.y, z = task.z })
+    end
+    FJ.SetCooldown(FJ.Get(zombie), "fire", tostring(task.x) .. ":" .. tostring(task.y) .. ":" .. tostring(task.z), 120)
+    return true
+end
+
 function FJ.CancelWorkTask(zombie)
     local brain = FJ.Brain(zombie)
     local task = brain and brain.tasks and brain.tasks[1]
