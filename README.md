@@ -14,6 +14,7 @@ Your friendly NPCs (Bandits 2) now work around your base on their own: chop tree
 ## Features
 
 - **Right-click a recruited companion → 工作设置 (Job Settings)** and pick a job. The companion keeps working until you change it.
+- **Follow distance**: on foot, companions try to stay about four to five tiles from their master when a suitable square is available.
 - **Work area**: the job is assigned where *you* stand; the NPC searches jobs within 30 tiles and walks back if it strays.
 - **Auto mode** (`自动找活`): night campfire watch → generator → farm → fertilize → cleaning → chopping → hauling → fishing → foraging.
 - **Tool logistics**: when you assign a job while standing nearby, the needed tool is moved from your inventory to the NPC's (and `取回工具` gives it back). Missing tools are announced in chat.

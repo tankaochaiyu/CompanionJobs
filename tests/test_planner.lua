@@ -22,6 +22,13 @@ for _, mp in ipairs({ false, true }) do
 end
 job = "follow"
 assert(FJ.Plan(companion) == nil)
+FJ.SeatGuard = { PlanFollow = function() return { status = true, next = "Main", tasks = { { action = "Move" } } } end }
+assert(FJ.Plan(companion).tasks[1].action == "Move")
+job = "auto"
+FJ.Jobs.Run = function() end
+assert(FJ.Plan(companion).tasks[1].action == "Move")
+FJ.SeatGuard = nil
+FJ.Jobs.Run = function(_, _, _, tasks) if fail then error("test error") end; tasks[1] = { action = "Move" } end
 job, fail = "chop", true
 local plan = FJ.Plan(companion)
 assert(plan and plan.tasks[1].anim == "Idle")

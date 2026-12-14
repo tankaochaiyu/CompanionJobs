@@ -43,7 +43,10 @@ function FJ.Plan(bandit)
         if vplan then return vplan end
     end
 
-    if not fj.job or fj.job == "follow" then return nil end
+    if not fj.job or fj.job == "follow" then
+        if FJ.SeatGuard then return FJ.SeatGuard.PlanFollow(bandit) end
+        return nil
+    end
 
     local data = FJ.Scan.Get(bandit)
     if not data then
@@ -62,7 +65,10 @@ function FJ.Plan(bandit)
     end
 
     if #tasks == 0 then
-        if fj.job == "auto" then return nil end -- 回退到原版跟隨
+        if fj.job == "auto" then
+            if FJ.SeatGuard then return FJ.SeatGuard.PlanFollow(bandit) end
+            return nil
+        end
         tasks[1] = FJ.IdleTask(bandit)
     else
         FJ.NoteProgress(bandit, fj, tasks)
