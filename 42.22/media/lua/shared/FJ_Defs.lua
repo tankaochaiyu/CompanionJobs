@@ -4,7 +4,7 @@
 
 FJ = FJ or {}
 
-FJ.version = "1.8.4"
+FJ.version = "1.8.5"
 FJ.MOD_ID = "CompanionJobs"
 FJ.SCAN_RADIUS = 22
 FJ.SCAN_TTL = 6000
@@ -299,7 +299,7 @@ function FJ.TakeTools(bandit)
     local player = getSpecificPlayer(0)
     if not player or not bandit then return end
     if FJ.Dist(player:getX(), player:getY(), bandit:getX(), bandit:getY()) > 12 then
-        player:Say(FJ.T("cq116"), "UI")
+        player:Say(FJ.T("cq116"))
         return
     end
     local types = { "Base.WateredCan", "Base.Broom", "Base.Bleach", "Base.PetrolCan", "Base.ElectronicsScrap" }
@@ -326,7 +326,7 @@ function FJ.TakeTools(bandit)
     end
     pinv:setDrawDirty(true)
     binv:setDrawDirty(true)
-    if n > 0 then player:Say(FJ.T("cq117") .. n .. FJ.T("cq118"), "UI") end
+    if n > 0 then player:Say(FJ.T("cq117") .. n .. FJ.T("cq118")) end
 end
 
 --- 設定工作區（當前玩家腳下）

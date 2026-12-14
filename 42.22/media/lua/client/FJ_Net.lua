@@ -33,7 +33,7 @@ local function OnServerCommand(module, command, args)
     if command == "Notify" then
         local player = getPlayer()
         if player and args and args.text then
-            player:Say(tostring(args.text), "UI")
+            player:Say(tostring(args.text))
         end
         return
     end
